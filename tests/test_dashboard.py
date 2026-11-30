@@ -62,6 +62,9 @@ class DashboardTests(unittest.TestCase):
             page = client.get("/")
             self.assertEqual(page.status_code, 200)
             self.assertIn(b"Smart Room Operations Agent", page.data)
+            self.assertEqual(page.data.count(b"data-agent-prompt="), 3)
+            for label in (b"Room summary", b"Check system", b"Capture now"):
+                self.assertIn(label, page.data)
             status = client.get("/api/status").get_json()
             self.assertEqual(status["event"]["event_id"], "two")
             metrics = client.get("/api/metrics").get_json()

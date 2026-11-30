@@ -40,25 +40,25 @@ Then restart the dashboard:
 .venv/bin/python -m src.dashboard
 ```
 
-The dashboard badge should say `AI planner · <model>`. If it says
-`Local demo fallback`, the class-demo prompts still work, but the LLM planner
-is not active. `.env.agent` is ignored by Git.
+The dashboard initially says `AI configured` if a key is set. A completed
+response is labeled `AI` only when the API planner succeeds; otherwise it is
+labeled `Local mode`. `.env.agent` is ignored by Git.
 
-## 3-minute class demo
+## Simple class demo
 
-Start with several real sensor events already in TinyDB, open
-`http://localhost:5000` (or `http://raspberrypi.local:5000`) and ask:
+Open the dashboard at `http://localhost:5000` on the Pi or
+`http://raspberrypi.local:5000` on the same LAN. There are just three quick actions:
 
-1. **How many people were detected in the last hour?**
-2. **Show events with more than 1 person.**
-3. **Was the room busier today than yesterday?**
-4. **Run a sensor health check.**
-5. **Why is AWS offline?** — this is useful even when AWS is healthy because the
-   tool performs a real certificate/TLS reachability check.
-6. **Change the person confidence threshold to 0.6.** — the bounded 0.20–0.90
-   runtime setting applies to the next NanoDet inference without restarting.
-7. **Export today's occupancy report.** — a CSV download button appears.
-8. Optional finale: **Capture one image and run inference now.**
+1. **Room summary** — last-hour detections (not unique people).
+2. **Check system** — camera, PIR history, model and AWS TLS diagnostics.
+3. **Capture now** — a fresh local image and person count.
+
+The chat box also accepts other supported queries, CSV export and explicit
+threshold commands. Each request is independent; no sensor chat history is
+sent to the model. The AI badge indicates configuration until a request
+completes; actual replies show AI or Local mode. A short API timeout permits
+fallback rather than stalling the demo. Use a trusted LAN or localhost only;
+the dashboard is not a public authenticated website.
 
 When the long-running monitor is active, the dashboard sends this request over a
 small local filesystem command queue and the monitor reuses its already-open

@@ -193,6 +193,21 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(call["model"], "gpt-6-luna")
         self.assertEqual(call["input"][-1]["content"], "How many people were detected in the last hour?")
 
+    def test_device_action_requires_explicit_command(self):
+        tools = MagicMock()
+        tools.root = Path(".")
+        planner = MagicMock()
+        planner.available = True
+        planner.plan.return_value = {"tool": "capture_and_infer", "arguments": {}}
+        agent = OperationsAgent(tools, planner=planner)
+        with self.assertRaises(ValueError):
+            agent.chat("Do not capture an image")
+        tools.execute.assert_not_called()
+        planner.plan.return_value = {"tool": "set_threshold", "arguments": {"value": 0.9}}
+        tools.execute.return_value = {"previous": 0.5, "current": 0.6}
+        agent.chat("Change the person confidence threshold to 0.6.")
+        tools.execute.assert_called_once_with("set_threshold", {"value": 0.6})
+
     def test_cloud_health_without_credentials_is_truthful_and_offline_safe(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

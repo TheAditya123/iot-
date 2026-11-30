@@ -491,13 +491,6 @@ class OpenAIPlanner:
             raise RuntimeError("OPENAI_API_KEY is not configured")
         from openai import OpenAI
 
-        history_text = ""
-        if history:
-            safe = history[-6:]
-            history_text = "\nRecent dashboard conversation:\n" + "\n".join(
-                f"{item.get('role', 'user')}: {str(item.get('content', ''))[:300]}"
-                for item in safe if isinstance(item, dict)
-            )
         system = f"""You are the planner for a Raspberry Pi Smart Room operations agent.
 Choose exactly ONE tool from this catalog:
 {json.dumps(TOOL_CATALOG, separators=(',', ':'))}
@@ -515,9 +508,10 @@ Rules:
 - Use capture_and_infer only when explicitly asked for a new capture.
 - Use set_threshold only when explicitly asked for a numeric threshold.
 - Never request shell/code/file tools; none exist.
-{history_text}"""
-        response = OpenAI(api_key=self.api_key).responses.create(
+"""
+        response = OpenAI(api_key=self.api_key, timeout=6.0, max_retries=0).responses.create(
             model=self.model,
+            store=False,
             input=[
                 {"role": "system", "content": system},
                 {"role": "user", "content": message},
@@ -548,7 +542,7 @@ def format_answer(tool, result):
         return (
             f"Latest event: motion={bool(event.get('motion'))}, people={people}, "
             f"time={event.get('timestamp', 'unknown')}. "
-            f"Cloud outbox state: {'synced' if latest.get('published') else 'pending'}. "
+            f"MQTT outbox state: {'acknowledged' if latest.get('published') else 'pending'}. "
             f"Current detection threshold: {result['threshold']:.2f}."
         )
     if tool == "occupancy_summary":
@@ -657,6 +651,22 @@ class OperationsAgent:
         except Exception:
             plan = fallback_plan(message)
             source = "local-fallback-after-ai-error"
+        # Require a clear current-turn command before performing device actions.
+        command = message.strip().lower().rstrip(".!")
+        capture_requested = bool(re.fullmatch(
+            r"(?:please )?(?:capture(?: one| an| a)? (?:image|photo)(?: and run inference)?(?: now)?|run inference now|capture now)",
+            command,
+        ))
+        threshold_requested = re.fullmatch(
+            r"(?:please )?(?:change|set) (?:the )?(?:person )?(?:confidence )?threshold (?:to|=) (0(?:\.\d+)?|1(?:\.0+)?)",
+            command,
+        )
+        if plan["tool"] == "capture_and_infer" and not capture_requested:
+            raise ValueError('Use Capture now or say "Capture one image and run inference now."')
+        if plan["tool"] == "set_threshold":
+            if threshold_requested is None:
+                raise ValueError('To change the threshold, say "Set confidence threshold to 0.6."')
+            plan["arguments"] = {"value": float(threshold_requested.group(1))}
         result = self.tools.execute(plan["tool"], plan.get("arguments", {}))
         response = {
             "answer": format_answer(plan["tool"], result),

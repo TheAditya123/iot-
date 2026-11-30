@@ -19,12 +19,12 @@
 
   <main>
     <section class="hero-grid">
-      <article class="card stat"><span>Motion</span><strong id="motion">—</strong><small>HC-SR501</small></article>
-      <article class="card stat"><span>People</span><strong id="people">—</strong><small>Edge AI count</small></article>
+      <article class="card stat"><span>Last motion event</span><strong id="motion">—</strong><small>HC-SR501</small></article>
+      <article class="card stat"><span>Last people count</span><strong id="people">—</strong><small>Edge AI count</small></article>
       <article class="card stat"><span>Temperature</span><strong id="temperature">N/A</strong><small>BME280-ready</small></article>
       <article class="card stat"><span>Humidity</span><strong id="humidity">N/A</strong><small>BME280-ready</small></article>
       <article class="card stat"><span>Pressure</span><strong id="pressure">N/A</strong><small>BME280-ready</small></article>
-      <article class="card stat"><span>Cloud sync</span><strong id="cloud-sync">—</strong><small>TinyDB → MQTT → AWS</small></article>
+      <article class="card stat"><span>MQTT delivery</span><strong id="cloud-sync">—</strong><small>TinyDB → MQTT → AWS</small></article>
     </section>
 
     <section class="card panel agent-panel">
@@ -32,35 +32,31 @@
         <div>
           <span class="eyebrow">AGENTIC AI</span>
           <h2>Smart Room Operations Agent</h2>
-          <p class="muted">Ask about real data or request one of the agent's bounded device actions.</p>
+          <p class="muted">Ask about the room, check the system, or take a fresh reading.</p>
         </div>
         <span id="agent-mode" class="badge">checking planner…</span>
       </div>
 
       <div class="prompt-chips">
-        <button data-agent-prompt="How many people were detected in the last hour?">Last-hour occupancy</button>
-        <button data-agent-prompt="Was the room busier today than yesterday?">Compare days</button>
-        <button data-agent-prompt="Run a sensor health check.">Sensor health</button>
-        <button data-agent-prompt="Why is AWS offline?">Diagnose AWS</button>
-        <button data-agent-prompt="Capture one image and run inference now.">Capture + infer</button>
-        <button data-agent-prompt="Export today's occupancy report.">Export today</button>
+        <button type="button" data-agent-prompt="How many people were detected in the last hour?">Room summary</button>
+        <button type="button" data-agent-prompt="Run a sensor health check.">Check system</button>
+        <button type="button" data-agent-prompt="Capture one image and run inference now.">Capture now</button>
       </div>
 
       <div id="agent-chat" class="chat-log" aria-live="polite">
         <div class="chat-row assistant">
           <div class="bubble">
-            I can inspect TinyDB, analyze occupancy, diagnose sensors/AWS, capture and infer,
-            tune the detection threshold, and export reports. I only report real system data.
+            Hi! Ask me about room activity, system health, or a fresh camera reading.
           </div>
         </div>
       </div>
 
       <form id="agent-form" class="agent-form">
         <input id="agent-input" maxlength="500" autocomplete="off"
-          placeholder='Try: "Show events with more than 3 people"'>
+          placeholder="Ask about your room…">
         <button type="submit" id="agent-send">Ask agent</button>
       </form>
-      <div class="agent-footnote">No arbitrary shell access. Write actions are locally validated and bounded.</div>
+      <div class="agent-footnote">Answers use real device data. Camera images stay on the Pi.</div>
     </section>
 
     <section class="split">
@@ -103,7 +99,7 @@
           <div><dt>Device ID</dt><dd id="device-id">—</dd></div>
           <div><dt>PIR GPIO</dt><dd id="pir-gpio">—</dd></div>
           <div><dt>Inference backend</dt><dd id="inference-backend">—</dd></div>
-          <div><dt>Storage</dt><dd>TinyDB + DynamoDB</dd></div>
+          <div><dt>Storage</dt><dd>TinyDB · DynamoDB optional</dd></div>
         </dl>
       </article>
       <article class="card panel architecture">
@@ -111,7 +107,7 @@
         <div class="flow">
           <span>PIR + Camera</span><b>→</b><span>Pi + Edge AI</span><b>→</b>
           <span>TinyDB</span><b>→</b><span>MQTT</span><b>→</b>
-          <span>AWS IoT</span><b>→</b><span>DynamoDB</span>
+          <span>AWS IoT</span><b>→</b><span>DynamoDB (if provisioned)</span>
         </div>
         <p>The operations agent reads real TinyDB/system state and can invoke only explicit safe tools. Images remain local.</p>
       </article>
