@@ -1,8 +1,9 @@
 """Offline tests for the bounded Smart Room operations agent."""
 from datetime import datetime
 from pathlib import Path
+import sys
 import tempfile
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -183,7 +184,9 @@ class AgentTests(unittest.TestCase):
         response.output_text = '{"tool":"occupancy_summary","arguments":{"window":"last_hour"}}'
         client = MagicMock()
         client.responses.create.return_value = response
-        with patch("openai.OpenAI", return_value=client):
+        fake_openai = ModuleType("openai")
+        fake_openai.OpenAI = MagicMock(return_value=client)
+        with patch.dict(sys.modules, {"openai": fake_openai}):
             plan = planner.plan("How many people were detected in the last hour?")
         self.assertEqual(
             plan,

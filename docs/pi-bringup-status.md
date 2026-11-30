@@ -1,4 +1,24 @@
-# Raspberry Pi 5 bring-up status — 2026-10-07
+# Raspberry Pi 5 bring-up status
+
+## Reverification — 2026-11-30
+
+- Camera Module 3 enumerated as IMX708 and saved a fresh 1280 x 960 JPEG.
+- NanoDet ran on that real image in 166.5 ms and truthfully returned zero people
+  for the empty camera view.
+- AWS IoT returned the unique connectivity test on `iot/setup/test` and
+  acknowledged a production outbox event on `iot/room/events`.
+- The Flask dashboard, JSON APIs, CSV report, agent preflight, and all three
+  classroom agent actions passed. Capture now saved a new local JPEG and ran
+  NanoDet in 137.6 ms.
+- Dashboard JavaScript executed successfully in headless Chromium and rendered
+  the TinyDB event rows and MQTT acknowledgment state.
+- Python compilation and all 41 automated tests passed. The optional OpenAI SDK
+  is no longer required for the core Pi installation; the tested local planner
+  works without it.
+- DynamoDB administrator verification remains pending because the `iot-dev`
+  AWS login session expired. Device-certificate MQTT operation is unaffected.
+
+## Original bring-up — 2026-10-07
 
 This report records observed results from the real target Pi. It distinguishes
 verified software from hardware paths that still require a physical correction.
@@ -20,7 +40,7 @@ No simulated sensor values were inserted into the production database.
   throttling (`get_throttled=0x0`).
 - The Python environment imports GPIO Zero, lgpio, Picamera2, TinyDB,
   OpenCV, Flask, Paho MQTT, boto3, and AWS CRT.
-- All 23 offline tests pass, including full local event assembly, preservation
+- All offline tests passed at the time, including full local event assembly, preservation
   of partial hardware-failure events, MQTT acknowledgments,
   exact-topic IoT policy generation, atomic TinyDB/JPEG/private-file recovery,
   dashboard data, and persistent outbox retry.

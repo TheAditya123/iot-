@@ -28,12 +28,13 @@ flowchart LR
 | Person detector | Working with test images | NanoDet counted two people in a person image and zero in a no-person image |
 | TinyDB and MQTT outbox | Working | Events survive connection failure and restart; storage stress test retained every event |
 | AWS IoT Core | Working | TLS connects; 12/12 QoS 1 soak messages were acknowledged |
-| DynamoDB cloud storage | Ready to provision | `scripts/cloud_storage_setup.py` creates the IoT Rule, scoped IAM role, and `IoTEdgeEvents` table |
-| Dashboard | Working / upgraded | Responsive local frontend plus status, events, metrics, and agent APIs on port 5000 |\n| Operations agent | Implemented | Optional Responses API planner + deterministic fallback over bounded local IoT tools |
+| DynamoDB cloud storage | Awaiting admin verification | Setup preview passes; the `iot-dev` AWS administrator login must be refreshed before inspecting or applying resources |
+| Dashboard | Working / upgraded | Responsive local frontend plus status, events, metrics, and agent APIs on port 5000 |
+| Operations agent | Working in local mode | All three demo actions pass without an API key; the OpenAI planner is optional |
 | CSI camera | Working | Camera Module 3 enumerates on CAM/DISP1 and saves real 1280 x 960 JPEGs |
 | HC-SR501 PIR | Working | A real motion test produced a rising edge on BCM GPIO17 |
 | Full physical pipeline | Working | Real motion produced a JPEG, `people_count: 1`, TinyDB row, and AWS acknowledgment |
-| Automated tests | Passing | 23/23 tests pass |
+| Automated tests | Passing | 41/41 tests pass |
 
 The complete PIR-to-AWS path has passed with real hardware and a real person.
 Detailed evidence is in [docs/pi-bringup-status.md](docs/pi-bringup-status.md).
@@ -215,7 +216,9 @@ Set `INFERENCE_BACKEND=nanodet` in `.env`, then use:
 | `src/summary.py` | One-sentence description of the measured occupancy result |
 | `src/database.py` | TinyDB history and durable MQTT outbox |
 | `src/mqtt_client.py` | AWS IoT TLS connection and QoS 1 publishing |
-| `src/dashboard.py` | Local Flask server, TinyDB-backed APIs, and agent endpoints |\n| `src/operations_agent.py` | Bounded IoT tools, optional AI planner, fallback planner, and truthful answer formatting |\n| `src/runtime_settings.py` | Atomic live detector-threshold override used by agent actions |
+| `src/dashboard.py` | Local Flask server, TinyDB-backed APIs, and agent endpoints |
+| `src/operations_agent.py` | Bounded IoT tools, optional AI planner, fallback planner, and truthful answer formatting |
+| `src/runtime_settings.py` | Atomic live detector-threshold override used by agent actions |
 | `templates/dashboard.html` | Responsive Smart Room frontend |
 | `static/dashboard.css` / `static/dashboard.js` | Local UI styling, live refresh, chart, and event table |
 | `scripts/cloud_storage_setup.py` | Provision AWS IoT Rule → DynamoDB cloud persistence |
@@ -260,6 +263,11 @@ The agent still requires the user for physical wiring and account logins.
 .venv/bin/python -m compileall -q src scripts tests
 .venv/bin/python -m unittest discover -s tests -v
 ```
+
+The core Pi install does not require the OpenAI Python package. To enable the
+optional API planner, install `requirements-agent.txt` separately and add an
+ignored `.env.agent` file. The three classroom buttons continue to work through
+the local planner when that package or an API key is absent.
 
 ## Remaining work
 

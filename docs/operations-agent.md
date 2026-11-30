@@ -23,6 +23,7 @@ deterministic fallback for the prepared demo prompts if Wi-Fi/API access fails.
 cd ~/iot-project
 git pull
 .venv/bin/python -m pip install -r requirements-pi.txt
+.venv/bin/python -m pip install -r requirements-agent.txt
 cp .env.agent.example .env.agent
 nano .env.agent
 ```
