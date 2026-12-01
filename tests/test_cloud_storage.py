@@ -1,10 +1,36 @@
 """Offline unit checks for the AWS IoT -> DynamoDB setup helpers."""
 import unittest
+from unittest.mock import MagicMock
 
 from scripts import cloud_storage_setup
 
 
 class CloudStorageSetupTests(unittest.TestCase):
+    def test_rule_lookup_lists_before_getting_a_rule(self):
+        iot = MagicMock()
+        iot.list_topic_rules.side_effect = [
+            {
+                "rules": [{"ruleName": "RoomEventsArchive"}],
+                "nextToken": "next-page",
+            },
+            {"rules": [{"ruleName": "RoomEventsToDynamoDB"}]},
+        ]
+        self.assertTrue(
+            cloud_storage_setup.topic_rule_exists(iot, "RoomEventsToDynamoDB")
+        )
+        self.assertEqual(
+            iot.list_topic_rules.call_args_list[1].kwargs["nextToken"],
+            "next-page",
+        )
+        self.assertEqual(iot.list_topic_rules.call_args_list[0].kwargs, {})
+
+    def test_rule_lookup_returns_false_when_name_is_absent(self):
+        iot = MagicMock()
+        iot.list_topic_rules.return_value = {"rules": []}
+        self.assertFalse(
+            cloud_storage_setup.topic_rule_exists(iot, "RoomEventsToDynamoDB")
+        )
+
     def test_rule_routes_exact_event_topic_to_table(self):
         payload = cloud_storage_setup.topic_rule_payload(
             "iot/room/events", "IoTEdgeEvents",

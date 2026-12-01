@@ -28,13 +28,13 @@ flowchart LR
 | Person detector | Working with test images | NanoDet counted two people in a person image and zero in a no-person image |
 | TinyDB and MQTT outbox | Working | Events survive connection failure and restart; storage stress test retained every event |
 | AWS IoT Core | Working | TLS connects; 12/12 QoS 1 soak messages were acknowledged |
-| DynamoDB cloud storage | Awaiting admin verification | Setup preview passes; the `iot-dev` AWS administrator login must be refreshed before inspecting or applying resources |
+| DynamoDB cloud storage | Working | IoT Rule persisted a real Pi event in `IoTEdgeEvents`, verified by exact `device_id` and `event_id` lookup |
 | Dashboard | Working / upgraded | Responsive local frontend plus status, events, metrics, and agent APIs on port 5000 |
 | Operations agent | Working in local mode | All three demo actions pass without an API key; the OpenAI planner is optional |
 | CSI camera | Working | Camera Module 3 enumerates on CAM/DISP1 and saves real 1280 x 960 JPEGs |
 | HC-SR501 PIR | Working | A real motion test produced a rising edge on BCM GPIO17 |
 | Full physical pipeline | Working | Real motion produced a JPEG, `people_count: 1`, TinyDB row, and AWS acknowledgment |
-| Automated tests | Passing | 41/41 tests pass |
+| Automated tests | Passing | 43/43 tests pass |
 
 The complete PIR-to-AWS path has passed with real hardware and a real person.
 Detailed evidence is in [docs/pi-bringup-status.md](docs/pi-bringup-status.md).
@@ -273,11 +273,10 @@ the local planner when that package or an API key is absent.
 
 | Priority | Task | Completion check |
 |---:|---|---|
-| 1 | Provision and verify DynamoDB | Run the cloud-storage setup, trigger one real event, and verify its `event_id` in `IoTEdgeEvents` |
-| 2 | Test more real room scenes | Record useful counts and tune the confidence threshold if needed |
-| 3 | Compare triggered and continuous inference | Record inference count, latency, CPU use, and temperature |
-| 4 | Add BME280 environmental sensing | Populate temperature, humidity, and pressure fields already supported by the dashboard |
-| 5 | Add automatic startup if needed | Enable services only after the final demo setup is stable |
+| 1 | Test more real room scenes | Record useful counts and tune the confidence threshold if needed |
+| 2 | Compare triggered and continuous inference | Record inference count, latency, CPU use, and temperature |
+| 3 | Add BME280 environmental sensing | Populate temperature, humidity, and pressure fields already supported by the dashboard |
+| 4 | Add automatic startup if needed | Enable services only after the final demo setup is stable |
 
 ## Files kept out of Git
 

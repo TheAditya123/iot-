@@ -12,11 +12,13 @@
   NanoDet in 137.6 ms.
 - Dashboard JavaScript executed successfully in headless Chromium and rendered
   the TinyDB event rows and MQTT acknowledgment state.
-- Python compilation and all 41 automated tests passed. The optional OpenAI SDK
+- Python compilation and all 43 automated tests passed. The optional OpenAI SDK
   is no longer required for the core Pi installation; the tested local planner
   works without it.
-- DynamoDB administrator verification remains pending because the `iot-dev`
-  AWS login session expired. Device-certificate MQTT operation is unaffected.
+- DynamoDB table `IoTEdgeEvents`, scoped IoT service role, and enabled
+  `RoomEventsToDynamoDB` rule are provisioned. The repository's cloud database
+  test found real event `ab7c2564-ec0e-4abf-918a-38703058e824` by its exact
+  device/event keys with the measured NanoDet fields intact.
 
 ## Original bring-up — 2026-10-07
 

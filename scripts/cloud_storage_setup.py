@@ -52,6 +52,22 @@ def validate_table(table):
         raise RuntimeError("Existing DynamoDB keys must both be strings")
 
 
+def topic_rule_exists(iot, rule_name):
+    """Check by listing because AWS may deny GetTopicRule for a missing rule."""
+    request = {}
+    while True:
+        response = iot.list_topic_rules(**request)
+        if any(
+            rule.get("ruleName") == rule_name
+            for rule in response.get("rules", [])
+        ):
+            return True
+        token = response.get("nextToken")
+        if not token:
+            return False
+        request["nextToken"] = token
+
+
 def apply(args):
     import boto3
 
@@ -106,12 +122,11 @@ def apply(args):
         time.sleep(5)
 
     desired = topic_rule_payload(args.topic, args.table, role_arn)
-    try:
-        current = iot.get_topic_rule(ruleName=args.rule)["rule"]
-    except iot.exceptions.ResourceNotFoundException:
+    if not topic_rule_exists(iot, args.rule):
         iot.create_topic_rule(ruleName=args.rule, topicRulePayload=desired)
         print(f"Created IoT Rule {args.rule}.")
     else:
+        current = iot.get_topic_rule(ruleName=args.rule)["rule"]
         comparable = {
             "sql": current.get("sql"),
             "actions": current.get("actions"),
