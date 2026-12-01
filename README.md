@@ -29,12 +29,12 @@ flowchart LR
 | TinyDB and MQTT outbox | Working | Events survive connection failure and restart; storage stress test retained every event |
 | AWS IoT Core | Working | TLS connects; 12/12 QoS 1 soak messages were acknowledged |
 | DynamoDB cloud storage | Working | IoT Rule persisted a real Pi event in `IoTEdgeEvents`, verified by exact `device_id` and `event_id` lookup |
-| Dashboard | Working / upgraded | Responsive local frontend plus status, events, metrics, and agent APIs on port 5000 |
-| Operations agent | Working in local mode | All three demo actions pass without an API key; the OpenAI planner is optional |
+| Dashboard | Working / upgraded | Live status, event history, newest local camera image, metrics, and agent chat on port 5000 |
+| Operations agent | Working with real Codex AI | The Pi's ChatGPT-authenticated Codex CLI handles free-form questions; bounded local tools handle measured data and actions |
 | CSI camera | Working | Camera Module 3 enumerates on CAM/DISP1 and saves real 1280 x 960 JPEGs |
 | HC-SR501 PIR | Working | A real motion test produced a rising edge on BCM GPIO17 |
 | Full physical pipeline | Working | Real motion produced a JPEG, `people_count: 1`, TinyDB row, and AWS acknowledgment |
-| Automated tests | Passing | 43/43 tests pass |
+| Automated tests | Passing | 46/46 tests pass |
 
 The complete PIR-to-AWS path has passed with real hardware and a real person.
 Detailed evidence is in [docs/pi-bringup-status.md](docs/pi-bringup-status.md).
@@ -203,7 +203,7 @@ Set `INFERENCE_BACKEND=nanodet` in `.env`, then use:
 |---|---|
 | Dashboard on Pi | `http://localhost:5000/` |
 | Dashboard on LAN | `http://raspberrypi.local:5000/` |
-| JSON APIs | `/api/status`, `/api/events`, and `/api/metrics` |
+| JSON/image APIs | `/api/status`, `/api/events`, `/api/metrics`, and `/api/latest-image` |
 
 ## Main files
 
@@ -227,17 +227,18 @@ Set `INFERENCE_BACKEND=nanodet` in `.env`, then use:
 
 ## Smart Room Operations Agent
 
-The localhost dashboard includes an operations-agent chat panel. With an
-optional OpenAI API key, the Responses API is used only to select one of the
-explicit IoT tools; local Python validates and executes the action. Without the
-key—or if the API becomes unavailable—a deterministic fallback keeps the
-prepared classroom demo prompts working.
+The localhost dashboard includes a real AI operations-agent chat panel. On this
+Pi, the already authenticated Codex CLI interprets free-form questions and
+selects one explicit tool. Codex runs with its shell, browser, apps, and plugins
+disabled for dashboard requests. Local Python validates the selection and reads
+the actual TinyDB/system state or requests a camera capture from the monitor.
 
 The agent can inspect occupancy history, compare days, filter high-occupancy
 events, run sensor/AWS diagnostics, capture and infer once through the running
 monitor's camera command channel, change the bounded live person-confidence
-threshold, and export a CSV report. It has **no arbitrary
-shell tool** and never fabricates sensor values.
+threshold, export a CSV report, and answer general questions about the project.
+If Codex or Wi-Fi is unavailable, the three prepared buttons still work through
+the deterministic local fallback. The agent never fabricates sensor values.
 
 See [docs/operations-agent.md](docs/operations-agent.md) for setup and the exact
 classroom demo.
@@ -264,10 +265,11 @@ The agent still requires the user for physical wiring and account logins.
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-The core Pi install does not require the OpenAI Python package. To enable the
-optional API planner, install `requirements-agent.txt` separately and add an
+The core Pi install does not require the OpenAI Python package or a separate API
+key because the dashboard can use the Pi's existing Codex login. An OpenAI API
+key remains an optional alternative through `requirements-agent.txt` and the
 ignored `.env.agent` file. The three classroom buttons continue to work through
-the local planner when that package or an API key is absent.
+the local fallback if neither AI route is available.
 
 ## Remaining work
 

@@ -1,6 +1,8 @@
 """Offline checks for the local dashboard and agent API."""
 from pathlib import Path
+import os
 import tempfile
+import time
 import unittest
 
 from src.dashboard import create_app
@@ -107,6 +109,40 @@ class DashboardTests(unittest.TestCase):
                 ).status_code,
                 400,
             )
+
+    def test_latest_camera_capture_is_served_without_exposing_other_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            image_dir = root / "images"
+            image_dir.mkdir()
+            old = image_dir / "old.jpg"
+            latest = image_dir / "latest.jpeg"
+            old.write_bytes(b"old-jpeg")
+            latest.write_bytes(b"latest-jpeg")
+            now = time.time()
+            os.utime(old, (now - 10, now - 10))
+            os.utime(latest, (now, now))
+            outside = root / "private.jpg"
+            outside.write_bytes(b"must-not-be-served")
+            try:
+                (image_dir / "escape.jpg").symlink_to(outside)
+            except OSError:
+                pass
+
+            client = create_app(
+                root / "events.json",
+                agent=FakeAgent(),
+                image_dir=image_dir,
+            ).test_client()
+            info = client.get("/api/latest-image/info").get_json()
+            self.assertTrue(info["available"])
+            self.assertEqual(info["name"], "latest.jpeg")
+            response = client.get("/api/latest-image")
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.data, b"latest-jpeg")
+            self.assertEqual(response.mimetype, "image/jpeg")
+            self.assertIn("no-store", response.headers["Cache-Control"])
+            response.close()
 
 
 if __name__ == "__main__":

@@ -1,5 +1,16 @@
 # Raspberry Pi 5 bring-up status
 
+## Dashboard AI/image update — 2026-12-01
+
+- The dashboard now uses the Pi's authenticated Codex CLI as a real free-form
+  language planner. Shell, browser, app, and plugin tools are disabled for these
+  requests; hardware actions still use the bounded local Python tool layer.
+- Normal conversation and a real TinyDB occupancy query both completed through
+  Codex. The prepared local planner remains the network-outage fallback.
+- The dashboard now displays the newest real JPEG from `images/`, including a
+  manual **Capture now** result, through a guarded local image endpoint.
+- Python compilation and all 46 automated tests passed.
+
 ## Reverification — 2026-11-30
 
 - Camera Module 3 enumerated as IMX708 and saved a fresh 1280 x 960 JPEG.
@@ -12,7 +23,7 @@
   NanoDet in 137.6 ms.
 - Dashboard JavaScript executed successfully in headless Chromium and rendered
   the TinyDB event rows and MQTT acknowledgment state.
-- Python compilation and all 43 automated tests passed. The optional OpenAI SDK
+- Python compilation and all 43 automated tests available at that time passed. The optional OpenAI SDK
   is no longer required for the core Pi installation; the tested local planner
   works without it.
 - DynamoDB table `IoTEdgeEvents`, scoped IoT service role, and enabled

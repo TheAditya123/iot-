@@ -1,7 +1,8 @@
 """Local Smart Room dashboard plus bounded operations-agent API."""
+from datetime import datetime, timezone
 from pathlib import Path
 
-from flask import Flask, Response, jsonify, render_template, request
+from flask import Flask, Response, jsonify, render_template, request, send_file
 
 from .config import Config
 from .database import EventStore
@@ -44,13 +45,38 @@ def metrics_for_rows(rows):
     }
 
 
-def create_app(data_path, agent=None):
+def newest_image(image_dir):
+    """Return the newest real JPEG directly inside the configured image directory."""
+    image_dir = Path(image_dir).resolve()
+    if not image_dir.is_dir():
+        return None
+    newest = None
+    for candidate in image_dir.iterdir():
+        try:
+            if (
+                candidate.is_symlink()
+                or candidate.suffix.lower() not in {".jpg", ".jpeg"}
+                or not candidate.is_file()
+            ):
+                continue
+            resolved = candidate.resolve()
+            resolved.relative_to(image_dir)
+            stat = resolved.stat()
+        except (OSError, ValueError):
+            continue
+        if newest is None or stat.st_mtime_ns > newest[1].st_mtime_ns:
+            newest = (resolved, stat)
+    return newest
+
+
+def create_app(data_path, agent=None, image_dir=None):
     app = Flask(
         __name__,
         template_folder=str(ROOT / "templates"),
         static_folder=str(ROOT / "static"),
     )
     agent = agent or OperationsAgent(OperationsTools(data_path))
+    image_dir = Path(image_dir or ROOT / "images")
 
     @app.get("/")
     def index():
@@ -72,6 +98,36 @@ def create_app(data_path, agent=None):
     @app.get("/api/metrics")
     def metrics():
         return jsonify(metrics_for_rows(read_events(data_path, 500)))
+
+    @app.get("/api/latest-image/info")
+    def latest_image_info():
+        latest = newest_image(image_dir)
+        if latest is None:
+            return jsonify({"available": False})
+        path, stat = latest
+        captured_at = datetime.fromtimestamp(
+            stat.st_mtime, tz=timezone.utc
+        ).isoformat().replace("+00:00", "Z")
+        return jsonify({
+            "available": True,
+            "captured_at": captured_at,
+            "name": path.name,
+            "url": f"/api/latest-image?v={stat.st_mtime_ns}",
+        })
+
+    @app.get("/api/latest-image")
+    def latest_image():
+        latest = newest_image(image_dir)
+        if latest is None:
+            return jsonify({"error": "No camera capture is available yet."}), 404
+        response = send_file(
+            latest[0],
+            mimetype="image/jpeg",
+            conditional=True,
+            max_age=0,
+        )
+        response.headers["Cache-Control"] = "no-store"
+        return response
 
     @app.get("/api/agent/status")
     def agent_status():
@@ -119,7 +175,7 @@ def create_app(data_path, agent=None):
 
 def main():
     config = Config.load(local_only=True)
-    create_app(config.data_path).run(
+    create_app(config.data_path, image_dir=config.image_dir).run(
         host=config.dashboard_host,
         port=config.dashboard_port,
         debug=False,

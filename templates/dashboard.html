@@ -68,7 +68,12 @@
         <div class="chart-wrap"><canvas id="occupancy-chart" width="900" height="300"></canvas></div>
       </article>
       <article class="card panel">
-        <span class="eyebrow">EDGE AI</span><h2>Latest inference</h2>
+        <span class="eyebrow">EDGE AI</span><h2>Latest capture and inference</h2>
+        <figure class="latest-capture">
+          <img id="latest-image" alt="Newest real camera capture stored on this Raspberry Pi" hidden>
+          <div id="latest-image-empty" class="capture-empty">No camera capture available yet.</div>
+          <figcaption id="latest-image-time">Image remains local to this Pi.</figcaption>
+        </figure>
         <div id="summary" class="summary">No sensor events recorded yet.</div>
         <dl class="details">
           <div><dt>Inference latency</dt><dd id="inference">—</dd></div>

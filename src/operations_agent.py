@@ -18,6 +18,8 @@ import shutil
 import socket
 import ssl
 import subprocess
+import tempfile
+import threading
 import uuid
 
 from dotenv import dotenv_values
@@ -388,6 +390,11 @@ class OperationsTools:
                 "window": window,
                 "download_url": f"/api/agent/report.csv?window={window}",
             }
+        if tool == "conversation":
+            answer = str(arguments.get("answer") or "").strip()
+            if not answer:
+                raise ValueError("The AI conversation answer was empty")
+            return {"answer": answer[:1200]}
         raise ValueError(f"Unsupported agent tool: {tool}")
 
 
@@ -404,7 +411,18 @@ TOOL_CATALOG = {
     "capture_and_infer": {},
     "set_threshold": {"value": "number 0.20-0.90"},
     "export_report": {"window": "today|yesterday|all"},
+    "conversation": {"answer": "short project-focused answer"},
 }
+
+PROJECT_CONTEXT = """This is the IoT++ Smart Room Monitor running on a Raspberry Pi 5.
+Its real pipeline is: HC-SR501 PIR motion on BCM GPIO17 -> Camera Module 3 capture ->
+local NanoDet ONNX person detection with OpenCV -> TinyDB event/outbox -> MQTT/TLS
+metadata to AWS IoT Core -> an AWS IoT Rule writes metadata to DynamoDB. JPEG images
+stay in the Pi's images directory and are not sent over MQTT. The local Flask
+dashboard shows recent events, occupancy, inference time, MQTT acknowledgment state,
+the newest local capture, and this operations agent. A BME280 is optional and is not
+part of the currently verified production hardware. Never claim a live sensor, camera,
+AWS, or database result without selecting the corresponding local tool."""
 
 
 def fallback_plan(message):
@@ -501,6 +519,9 @@ Return ONLY JSON:
 Rules:
 - Never invent sensor values or answer from memory.
 - Use tools for every factual answer.
+- Use conversation for greetings, capabilities, explanations, and project questions.
+- Use occupancy_summary for aggregate people/detection questions over a time window.
+- Use events_with_people only to find events meeting an explicit minimum count.
 - "more than 3 people" means min_people=4.
 - Use compare_days for today-vs-yesterday questions.
 - Use cloud_health for AWS/MQTT diagnosis.
@@ -527,6 +548,143 @@ Rules:
         if not isinstance(plan.get("arguments", {}), dict):
             raise ValueError("Planner arguments must be an object")
         return {"tool": plan["tool"], "arguments": plan.get("arguments", {})}
+
+
+class CodexCLIPlanner:
+    """Use the Pi's ChatGPT-authenticated Codex CLI as a tool-free planner."""
+
+    mode = "codex-cli"
+
+    def __init__(self, root=ROOT):
+        self.root = Path(root)
+        values = {**dotenv_values(self.root / ".env.agent"), **os.environ}
+        self.model = str(values.get("CODEX_AGENT_MODEL") or "gpt-6-luna").strip()
+        discovered = shutil.which("codex")
+        fallback = Path.home() / ".local" / "bin" / "codex"
+        self.binary = Path(discovered) if discovered else fallback
+        self._lock = threading.Lock()
+        self._available = self._login_is_ready()
+
+    def _login_is_ready(self):
+        if not self.binary.is_file():
+            return False
+        try:
+            result = subprocess.run(
+                [str(self.binary), "login", "status"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=4,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+        return result.returncode == 0
+
+    @property
+    def available(self):
+        return self._available
+
+    @staticmethod
+    def _history(history):
+        cleaned = []
+        for item in (history or [])[-6:]:
+            if not isinstance(item, dict):
+                continue
+            role = item.get("role")
+            content = item.get("content")
+            if role in {"user", "assistant"} and isinstance(content, str):
+                cleaned.append({"role": role, "content": content[:500]})
+        return cleaned
+
+    def plan(self, message, history=None):
+        if not self.available:
+            raise RuntimeError("Codex CLI is not installed or signed in")
+        prompt = f"""You are the language planner for a Raspberry Pi Smart Room monitor.
+You have no shell, browser, app, file, or hardware access. Choose exactly one bounded
+tool from this catalog:
+{json.dumps(TOOL_CATALOG, separators=(',', ':'))}
+
+Project context:
+{PROJECT_CONTEXT}
+
+Return ONLY one JSON object:
+{{"tool":"tool_name","arguments":{{...}}}}
+
+Rules:
+- Use a data/health/camera tool for any request about current or historical real state.
+- Use conversation for greetings, capabilities, explanations, or project questions.
+- A conversation answer must be concise, useful, and based only on the project context.
+- Never put measured sensor/cloud facts in a conversation answer.
+- Use occupancy_summary for aggregate people/detection questions over a time window.
+- Use events_with_people only to find events meeting an explicit minimum count.
+- Use capture_and_infer or set_threshold only for an explicit current-turn command.
+- "more than 3 people" means min_people=4.
+- Do not output Markdown fences or any text outside the JSON object.
+
+Recent chat:
+{json.dumps(self._history(history), separators=(',', ':'))}
+
+Current user message:
+{json.dumps(message)}
+"""
+        with self._lock, tempfile.TemporaryDirectory(prefix="iot-agent-") as directory:
+            output_path = Path(directory) / "plan.json"
+            command = [
+                str(self.binary), "exec",
+                "--ignore-user-config",
+                "--disable", "shell_tool",
+                "--disable", "apps",
+                "--disable", "plugins",
+                "--disable", "browser_use",
+                "--ephemeral",
+                "--sandbox", "read-only",
+                "--skip-git-repo-check",
+                "-C", directory,
+                "-m", self.model,
+                "--color", "never",
+                "-o", str(output_path),
+                "-",
+            ]
+            try:
+                result = subprocess.run(
+                    command,
+                    input=prompt,
+                    text=True,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=30,
+                    check=False,
+                )
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                raise RuntimeError(f"Codex planner failed: {exc}") from exc
+            if result.returncode or not output_path.is_file():
+                raise RuntimeError("Codex planner did not complete successfully")
+            text = output_path.read_text(encoding="utf-8").strip()
+
+        try:
+            plan = json.loads(text)
+        except json.JSONDecodeError:
+            start, end = text.find("{"), text.rfind("}")
+            if start < 0 or end <= start:
+                raise ValueError("Codex planner did not return JSON")
+            plan = json.loads(text[start:end + 1])
+        if plan.get("tool") not in TOOL_CATALOG:
+            raise ValueError("Codex planner selected an unsupported tool")
+        if not isinstance(plan.get("arguments", {}), dict):
+            raise ValueError("Codex planner arguments must be an object")
+        return {"tool": plan["tool"], "arguments": plan.get("arguments", {})}
+
+
+def default_planner(root=ROOT):
+    openai = OpenAIPlanner(root)
+    if openai.available:
+        openai.mode = "openai-responses"
+        return openai
+    codex = CodexCLIPlanner(root)
+    if codex.available:
+        return codex
+    openai.mode = "local-demo-planner"
+    return openai
 
 
 def format_answer(tool, result):
@@ -616,21 +774,29 @@ def format_answer(tool, result):
             f"Your {_window_label(result['window'])} occupancy CSV is ready. "
             "Use the download button below."
         )
+    if tool == "conversation":
+        return result["answer"]
     return "Tool completed."
 
 
 class OperationsAgent:
     def __init__(self, tools, planner=None):
         self.tools = tools
-        self.planner = planner or OpenAIPlanner(tools.root)
+        self.planner = planner or default_planner(tools.root)
+
+    @property
+    def planner_mode(self):
+        if not self.planner.available:
+            return "local-demo-planner"
+        return getattr(self.planner, "mode", "openai-responses")
 
     def status(self):
         return {
-            "mode": "openai-responses" if self.planner.available else "local-demo-planner",
+            "mode": self.planner_mode,
             "model": self.planner.model if self.planner.available else None,
             "tools": list(TOOL_CATALOG),
             "note": (
-                "LLM chooses a bounded tool; local Python validates and executes it."
+                "An AI model chooses a bounded tool; local Python validates and executes it."
                 if self.planner.available
                 else "No API key configured; deterministic demo planner is active."
             ),
@@ -645,7 +811,7 @@ class OperationsAgent:
         try:
             if self.planner.available:
                 plan = self.planner.plan(message.strip(), history)
-                source = "openai-responses"
+                source = self.planner_mode
             else:
                 plan = fallback_plan(message)
         except Exception:

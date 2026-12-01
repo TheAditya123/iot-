@@ -8,7 +8,13 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from src.database import EventStore
-from src.operations_agent import OpenAIPlanner, OperationsAgent, OperationsTools, fallback_plan
+from src.operations_agent import (
+    CodexCLIPlanner,
+    OpenAIPlanner,
+    OperationsAgent,
+    OperationsTools,
+    fallback_plan,
+)
 from src.runtime_settings import get_person_threshold, set_person_threshold
 
 
@@ -195,6 +201,61 @@ class AgentTests(unittest.TestCase):
         call = client.responses.create.call_args.kwargs
         self.assertEqual(call["model"], "gpt-6-luna")
         self.assertEqual(call["input"][-1]["content"], "How many people were detected in the last hour?")
+
+    def test_codex_cli_planner_uses_logged_in_model_without_tools(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            binary = root / "codex"
+            binary.write_text("test", encoding="utf-8")
+            calls = []
+
+            def run(command, **kwargs):
+                calls.append((command, kwargs))
+                if command[1:3] == ["login", "status"]:
+                    return SimpleNamespace(returncode=0)
+                output = Path(command[command.index("-o") + 1])
+                output.write_text(
+                    '{"tool":"conversation","arguments":{"answer":"Hello from Codex."}}',
+                    encoding="utf-8",
+                )
+                return SimpleNamespace(returncode=0)
+
+            with patch("src.operations_agent.shutil.which", return_value=str(binary)), \
+                 patch("src.operations_agent.subprocess.run", side_effect=run):
+                planner = CodexCLIPlanner(root)
+                plan = planner.plan("Hello", [{"role": "user", "content": "Hi"}])
+
+            self.assertTrue(planner.available)
+            self.assertEqual(plan["tool"], "conversation")
+            command, options = calls[1]
+            self.assertIn("shell_tool", command)
+            self.assertIn("browser_use", command)
+            self.assertIn("apps", command)
+            self.assertIn("plugins", command)
+            self.assertEqual(options["timeout"], 30)
+            self.assertIn("Current user message", options["input"])
+
+    def test_conversation_tool_returns_the_ai_answer(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            _, tools = self.make_tools(
+                root, datetime.fromisoformat("2026-11-19T15:00:00-06:00")
+            )
+            planner = MagicMock()
+            planner.available = True
+            planner.mode = "codex-cli"
+            planner.model = "gpt-6-luna"
+            planner.plan.return_value = {
+                "tool": "conversation",
+                "arguments": {"answer": "The camera images remain local on the Pi."},
+            }
+            response = OperationsAgent(tools, planner=planner).chat(
+                "Where are the images stored?"
+            )
+            self.assertEqual(response["planner"], "codex-cli")
+            self.assertEqual(
+                response["answer"], "The camera images remain local on the Pi."
+            )
 
     def test_device_action_requires_explicit_command(self):
         tools = MagicMock()
