@@ -2,6 +2,12 @@
 
 ## BMP280 integration — 2026-12-02
 
+- After rebooting a temporarily stuck IMX708 stream, a fresh physical motion
+  event completed the entire pipeline. Event
+  `12149a99-561e-4c6d-bfaa-1227453fcbfd` saved a 1280 x 960 JPEG, ran NanoDet in
+  137.6 ms, recorded 23.0 C and 987.96 hPa, persisted in TinyDB, received its
+  AWS MQTT acknowledgment, and appeared on the dashboard. The saved frame was
+  blurred/overexposed and NanoDet truthfully returned zero people.
 - I2C was enabled on GPIO2/GPIO3 and the physical device responded at `0x76`.
 - Register `0xD0` returned chip ID `0x58`, confirming a BMP280 rather than a
   BME280. A real hardware conversion returned 21.96 C and 988.50 hPa.

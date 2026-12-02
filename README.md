@@ -34,8 +34,8 @@ flowchart LR
 | Operations agent | Working with real Codex AI | The Pi's ChatGPT-authenticated Codex CLI handles free-form questions; bounded local tools handle measured data and actions |
 | CSI camera | Working | Camera Module 3 enumerates on CAM/DISP1 and saves real 1280 x 960 JPEGs |
 | HC-SR501 PIR | Working | A real motion test produced a rising edge on BCM GPIO17 |
-| BMP280 | Working | Chip ID `0x58` detected at `0x76`; real reading returned 21.96 C and 988.50 hPa |
-| Full physical pipeline | Working | Real motion produced a JPEG, `people_count: 1`, TinyDB row, and AWS acknowledgment |
+| BMP280 | Working | Chip ID `0x58` detected at `0x76`; latest real event recorded 23.0 C and 987.96 hPa |
+| Full physical pipeline | Working | Real motion produced a JPEG, NanoDet result, BMP280 readings, TinyDB row, dashboard update, and AWS acknowledgment |
 | Automated tests | Passing | 50/50 tests pass |
 
 The complete PIR-to-AWS path has passed with real hardware and a real person.
