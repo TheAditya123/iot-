@@ -21,9 +21,8 @@
     <section class="hero-grid">
       <article class="card stat"><span>Last motion event</span><strong id="motion">—</strong><small>HC-SR501</small></article>
       <article class="card stat"><span>Last people count</span><strong id="people">—</strong><small>Edge AI count</small></article>
-      <article class="card stat"><span>Temperature</span><strong id="temperature">N/A</strong><small>BME280-ready</small></article>
-      <article class="card stat"><span>Humidity</span><strong id="humidity">N/A</strong><small>BME280-ready</small></article>
-      <article class="card stat"><span>Pressure</span><strong id="pressure">N/A</strong><small>BME280-ready</small></article>
+      <article class="card stat"><span>Temperature</span><strong id="temperature">N/A</strong><small>BMP280</small></article>
+      <article class="card stat"><span>Pressure</span><strong id="pressure">N/A</strong><small>BMP280</small></article>
       <article class="card stat"><span>MQTT delivery</span><strong id="cloud-sync">—</strong><small>TinyDB → MQTT → AWS</small></article>
     </section>
 
@@ -91,7 +90,7 @@
       </div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Time</th><th>Motion</th><th>People</th><th>Temp</th><th>Humidity</th><th>Inference</th><th>Cloud</th></tr></thead>
+          <thead><tr><th>Time</th><th>Motion</th><th>People</th><th>Temp</th><th>Pressure</th><th>Inference</th><th>Cloud</th></tr></thead>
           <tbody id="events-body"><tr><td colspan="7" class="empty">Waiting for real sensor data…</td></tr></tbody>
         </table>
       </div>
@@ -110,7 +109,7 @@
       <article class="card panel architecture">
         <span class="eyebrow">PIPELINE</span><h2>Local-first architecture</h2>
         <div class="flow">
-          <span>PIR + Camera</span><b>→</b><span>Pi + Edge AI</span><b>→</b>
+          <span>PIR + Camera + BMP280</span><b>→</b><span>Pi + Edge AI</span><b>→</b>
           <span>TinyDB</span><b>→</b><span>MQTT</span><b>→</b>
           <span>AWS IoT</span><b>→</b><span>DynamoDB (if provisioned)</span>
         </div>

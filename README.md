@@ -1,10 +1,10 @@
 # IoT++ Smart Room Occupancy Monitor
 
 A Raspberry Pi 5 uses an HC-SR501 PIR sensor to trigger a camera only when
-motion occurs. The Pi then runs local person detection, saves the event in
-TinyDB, publishes JSON metadata to AWS IoT Core, and can persist the same
-metadata in DynamoDB through an AWS IoT Rule. A responsive local dashboard reads
-TinyDB directly. Images stay on the Pi.
+motion occurs. The Pi runs local person detection, reads real temperature and
+pressure from a BMP280, saves the event in TinyDB, and publishes the metadata to
+AWS IoT Core and DynamoDB. The dashboard reads TinyDB directly. Images stay on
+the Pi.
 
 ```mermaid
 flowchart LR
@@ -12,6 +12,7 @@ flowchart LR
     B --> C[OpenCV runs NanoDet locally]
     C --> D[Model finds people in image]
     D --> E[Pi creates count + one-sentence summary]
+    L[BMP280 reads temperature + pressure] --> E
     E --> F[TinyDB saves event]
     F -->|Publish metadata over MQTT| G[AWS IoT Core<br/>iot/room/events]
     G --> J[AWS IoT Rule]
@@ -33,8 +34,9 @@ flowchart LR
 | Operations agent | Working with real Codex AI | The Pi's ChatGPT-authenticated Codex CLI handles free-form questions; bounded local tools handle measured data and actions |
 | CSI camera | Working | Camera Module 3 enumerates on CAM/DISP1 and saves real 1280 x 960 JPEGs |
 | HC-SR501 PIR | Working | A real motion test produced a rising edge on BCM GPIO17 |
+| BMP280 | Working | Chip ID `0x58` detected at `0x76`; real reading returned 21.96 C and 988.50 hPa |
 | Full physical pipeline | Working | Real motion produced a JPEG, `people_count: 1`, TinyDB row, and AWS acknowledgment |
-| Automated tests | Passing | 46/46 tests pass |
+| Automated tests | Passing | 50/50 tests pass |
 
 The complete PIR-to-AWS path has passed with real hardware and a real person.
 Detailed evidence is in [docs/pi-bringup-status.md](docs/pi-bringup-status.md).
@@ -67,6 +69,8 @@ uploaded through MQTT.
     "person_confidences": [0.82],
     "inference_ms": 120.4,
     "inference_backend": "nanodet",
+    "temperature_c": 21.96,
+    "pressure_hpa": 988.50,
     "summary": "Motion was detected and one person was detected in the camera image."
   },
   "published": false
@@ -135,6 +139,20 @@ almost no delay and cannot invent objects the detector did not report.
 .venv/bin/python scripts/inference_test.py /path/to/image.jpg
 ```
 
+## BMP280 environment reading
+
+The Bosch BMP280 is detected at I2C address `0x76`. On each PIR event the Pi
+performs one low-power forced conversion and appends `temperature_c` and
+`pressure_hpa` to the same TinyDB/MQTT event. It does not measure humidity.
+
+Enable I2C once with `sudo raspi-config nonint do_i2c 0` and reboot, then configure:
+
+```dotenv
+BMP280_ENABLED=true
+BMP280_BUS=1
+BMP280_ADDRESS=0x76
+```
+
 ## MQTT and AWS IoT
 
 After each successful detection, the Pi publishes the result to the MQTT topic
@@ -157,6 +175,8 @@ Example MQTT message format (values are illustrative):
   "people_count": 1,
   "person_confidences": [0.82],
   "inference_ms": 120.4,
+  "temperature_c": 21.96,
+  "pressure_hpa": 988.50,
   "summary": "Motion was detected and one person was detected in the camera image."
 }
 ```
@@ -188,6 +208,7 @@ Set `INFERENCE_BACKEND=nanodet` in `.env`, then use:
 # Real hardware checks
 .venv/bin/python scripts/hardware_test.py camera
 .venv/bin/python scripts/hardware_test.py pir --timeout 120
+.venv/bin/python scripts/hardware_test.py bmp280
 
 # One local PIR-triggered event
 .venv/bin/python -m src.main --local-only --count 1
@@ -213,6 +234,7 @@ Set `INFERENCE_BACKEND=nanodet` in `.env`, then use:
 | `src/pir.py` | Real HC-SR501 input on BCM GPIO17 |
 | `src/camera.py` | Picamera2 capture and atomic JPEG saving |
 | `src/inference.py` | NanoDet person detection and timing |
+| `src/environmental.py` | Real BMP280 temperature and pressure conversion over I2C |
 | `src/summary.py` | One-sentence description of the measured occupancy result |
 | `src/database.py` | TinyDB history and durable MQTT outbox |
 | `src/mqtt_client.py` | AWS IoT TLS connection and QoS 1 publishing |
@@ -223,7 +245,7 @@ Set `INFERENCE_BACKEND=nanodet` in `.env`, then use:
 | `static/dashboard.css` / `static/dashboard.js` | Local UI styling, live refresh, chart, and event table |
 | `scripts/cloud_storage_setup.py` | Provision AWS IoT Rule → DynamoDB cloud persistence |
 | `scripts/cloud_db_test.py` | Verify a known real event exists in DynamoDB |
-| `scripts/hardware_test.py` | Real camera and PIR checks |
+| `scripts/hardware_test.py` | Real camera, PIR, and BMP280 checks |
 
 ## Smart Room Operations Agent
 
@@ -277,8 +299,7 @@ the local fallback if neither AI route is available.
 |---:|---|---|
 | 1 | Test more real room scenes | Record useful counts and tune the confidence threshold if needed |
 | 2 | Compare triggered and continuous inference | Record inference count, latency, CPU use, and temperature |
-| 3 | Add BME280 environmental sensing | Populate temperature, humidity, and pressure fields already supported by the dashboard |
-| 4 | Add automatic startup if needed | Enable services only after the final demo setup is stable |
+| 3 | Add automatic startup if needed | Enable services only after the final demo setup is stable |
 
 ## Files kept out of Git
 

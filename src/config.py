@@ -24,6 +24,9 @@ class Config:
     inference_backend: str
     model_path: Path
     person_confidence_threshold: float
+    bmp280_enabled: bool
+    bmp280_bus: int
+    bmp280_address: int | None
     dashboard_host: str
     dashboard_port: int
     mqtt_enabled: bool
@@ -50,6 +53,21 @@ class Config:
             value = Path(get(name, default)).expanduser()
             return value if value.is_absolute() else ROOT / value
 
+        def boolean(name, default="false"):
+            value = get(name, default).lower()
+            if value in {"1", "true", "yes", "on"}:
+                return True
+            if value in {"0", "false", "no", "off"}:
+                return False
+            raise ValueError(f"{name} must be true or false")
+
+        bmp280_address_value = get("BMP280_ADDRESS", "auto").lower()
+        bmp280_address = (
+            None
+            if bmp280_address_value == "auto"
+            else int(bmp280_address_value, 0)
+        )
+
         device_id = get("DEVICE_ID", "room-monitor-pi")
         config = cls(
             device_id=device_id,
@@ -64,6 +82,9 @@ class Config:
             inference_backend=get("INFERENCE_BACKEND", "off"),
             model_path=path("MODEL_PATH", "models/object_detection_nanodet_2022nov.onnx"),
             person_confidence_threshold=float(get("PERSON_CONFIDENCE_THRESHOLD", "0.5")),
+            bmp280_enabled=boolean("BMP280_ENABLED"),
+            bmp280_bus=int(get("BMP280_BUS", "1")),
+            bmp280_address=bmp280_address,
             dashboard_host=get("DASHBOARD_HOST", "0.0.0.0"),
             dashboard_port=int(get("DASHBOARD_PORT", "5000")),
             mqtt_enabled=not local_only,
@@ -93,6 +114,10 @@ class Config:
             raise ValueError("INFERENCE_BACKEND=nanodet requires a camera")
         if not 0 < config.person_confidence_threshold <= 1:
             raise ValueError("PERSON_CONFIDENCE_THRESHOLD must be greater than 0 and at most 1")
+        if not 0 <= config.bmp280_bus <= 255:
+            raise ValueError("BMP280_BUS must be between 0 and 255")
+        if config.bmp280_address not in {None, 0x76, 0x77}:
+            raise ValueError("BMP280_ADDRESS must be auto, 0x76 or 0x77")
         if not 1 <= config.dashboard_port <= 65535:
             raise ValueError("DASHBOARD_PORT must be 1-65535")
         if config.mqtt_enabled:

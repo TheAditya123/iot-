@@ -30,8 +30,8 @@ The host and port can be changed with `DASHBOARD_HOST` and
 
 - current PIR motion event
 - current person count from the local NanoDet detector
-- BME280-ready temperature, humidity, and pressure cards (show `N/A` until
-  those fields exist in real events)
+- BMP280 temperature and barometric pressure cards (show `N/A` until a real
+  BMP280 reading exists in an event)
 - cloud/outbox sync state
 - recent event table
 - occupancy-over-time chart

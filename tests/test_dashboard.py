@@ -46,8 +46,7 @@ class DashboardTests(unittest.TestCase):
                     "timestamp": "2026-11-19T14:00:00Z",
                     "motion": True, "pir_gpio": 17, "people_count": 2,
                     "inference_ms": 100.0, "inference_backend": "nanodet",
-                    "temperature_c": 23.4, "humidity_pct": 45.0,
-                    "pressure_hpa": 1008.2,
+                    "temperature_c": 23.4, "pressure_hpa": 1008.2,
                 })
                 first = store.pending("room-monitor-pi")[0][0]
                 store.mark_published(first)

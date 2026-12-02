@@ -1,5 +1,17 @@
 # Raspberry Pi 5 bring-up status
 
+## BMP280 integration — 2026-12-02
+
+- I2C was enabled on GPIO2/GPIO3 and the physical device responded at `0x76`.
+- Register `0xD0` returned chip ID `0x58`, confirming a BMP280 rather than a
+  BME280. A real hardware conversion returned 21.96 C and 988.50 hPa.
+- Each real PIR event now appends `temperature_c` and `pressure_hpa` to the
+  TinyDB event. The unchanged MQTT publisher sends that same JSON metadata to
+  AWS IoT and the existing IoT Rule copies it to DynamoDB.
+- The dashboard and agent health check now show BMP280 values. No humidity value
+  is fabricated because BMP280 has no humidity sensor.
+- Python compilation and all 50 automated tests passed.
+
 ## Dashboard AI/image update — 2026-12-01
 
 - The dashboard now uses the Pi's authenticated Codex CLI as a real free-form

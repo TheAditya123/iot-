@@ -23,7 +23,8 @@ login is required.
   Do not describe objects that NanoDet did not report.
 - The MQTT connectivity-test topic is `iot/setup/test`. Real room events use
   `iot/room/events` with QoS 1.
-- There is no BME280 or environmental sensor in the current product.
+- A Bosch BMP280 at I2C address `0x76` adds real `temperature_c` and
+  `pressure_hpa` fields. It does not measure humidity.
 - The dashboard operations agent may inspect real local/AWS state and invoke
   only the explicit tools in `src/operations_agent.py`; never add generic shell
   execution to the classroom agent.
@@ -37,6 +38,7 @@ login is required.
 | `src/pir.py` | Real GPIO Zero PIR adapter |
 | `src/camera.py` | Picamera2 capture, diagnostics, and atomic JPEG writes |
 | `src/inference.py` | NanoDet preprocessing, decoding, NMS, count, and timing |
+| `src/environmental.py` | BMP280 chip validation, compensation, and real I2C readings |
 | `src/summary.py` | One-sentence occupancy result |
 | `src/database.py` | Atomic TinyDB storage and persistent MQTT outbox |
 | `src/mqtt_client.py` | AWS IoT TLS/QoS 1 publishing |
@@ -44,7 +46,7 @@ login is required.
 | `src/operations_agent.py` | Bounded Smart Room tools + optional Responses API planner |
 | `src/runtime_settings.py` | Atomic live inference-threshold setting |
 | `src/monitor_control.py` | Local dashboard→monitor command queue for camera-safe manual inference |
-| `scripts/hardware_test.py` | Focused real camera and PIR checks |
+| `scripts/hardware_test.py` | Focused real camera, PIR, and BMP280 checks |
 | `tests/` | Offline pipeline, storage, MQTT, dashboard, and failure tests |
 
 Use `README.md` for normal operation, `docs/pi-bringup-status.md` for measured

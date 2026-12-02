@@ -51,6 +51,13 @@ class PipelineTests(unittest.TestCase):
                     "inference_backend": "nanodet",
                 }
 
+        class Environmental:
+            def read(self):
+                return {"temperature_c": 24.31, "pressure_hpa": 1004.82}
+
+            def close(self):
+                pass
+
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             config = SimpleNamespace(
@@ -67,7 +74,11 @@ class PipelineTests(unittest.TestCase):
             )
             with patch("src.main.open_pir", return_value=PIR()), \
                     patch("src.main.make_camera", return_value=Camera()), \
-                    patch("src.main.make_inference", return_value=Inference()):
+                    patch("src.main.make_inference", return_value=Inference()), \
+                    patch(
+                        "src.main.open_environmental",
+                        return_value=Environmental(),
+                    ):
                 run(config, count=1)
 
             store = EventStore(config.data_path)
@@ -80,6 +91,8 @@ class PipelineTests(unittest.TestCase):
             self.assertTrue(event["motion"])
             self.assertEqual(event["pir_gpio"], 17)
             self.assertEqual(event["people_count"], 1)
+            self.assertEqual(event["temperature_c"], 24.31)
+            self.assertEqual(event["pressure_hpa"], 1004.82)
             self.assertEqual(
                 event["summary"],
                 "Motion was detected and one person was detected in the camera image.",
@@ -149,7 +162,31 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(config.gpio, 17)
         self.assertEqual(config.camera_backend, "pi")
         self.assertEqual(config.inference_backend, "off")
+        self.assertFalse(config.bmp280_enabled)
+        self.assertEqual(config.bmp280_bus, 1)
+        self.assertIsNone(config.bmp280_address)
         self.assertFalse(config.mqtt_enabled)
+
+    def test_bmp280_configuration_is_explicit_and_validated(self):
+        with tempfile.TemporaryDirectory() as directory:
+            environment = {
+                "BMP280_ENABLED": "true",
+                "BMP280_BUS": "1",
+                "BMP280_ADDRESS": "0x76",
+            }
+            with patch.object(config_module, "ROOT", Path(directory)), \
+                    patch.dict(os.environ, environment, clear=True):
+                config = Config.load(local_only=True)
+            self.assertTrue(config.bmp280_enabled)
+            self.assertEqual(config.bmp280_address, 0x76)
+            with patch.object(config_module, "ROOT", Path(directory)), \
+                    patch.dict(
+                        os.environ,
+                        {"BMP280_ENABLED": "true", "BMP280_ADDRESS": "0x75"},
+                        clear=True,
+                    ):
+                with self.assertRaisesRegex(ValueError, "BMP280_ADDRESS"):
+                    Config.load(local_only=True)
 
     def test_cloud_mode_requires_device_endpoint_and_certs(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -181,7 +218,13 @@ class PipelineTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "events.json"
-            event = {"device_id": "pi", "event_id": "original-id", "motion": True}
+            event = {
+                "device_id": "pi",
+                "event_id": "original-id",
+                "motion": True,
+                "temperature_c": 24.31,
+                "pressure_hpa": 1004.82,
+            }
             store = EventStore(path)
             try:
                 store.add(event)

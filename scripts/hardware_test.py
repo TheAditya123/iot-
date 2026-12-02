@@ -18,6 +18,7 @@ from src.camera import (
     save_jpeg_atomic,
 )
 from src.config import Config
+from src.environmental import open_environmental
 from src.pir import open_pir
 
 
@@ -94,9 +95,25 @@ def test_pir(config, timeout):
         pir.close()
 
 
+def test_bmp280(config):
+    sensor = open_environmental(config)
+    if sensor is None:
+        raise RuntimeError("BMP280_ENABLED is false; enable it in .env")
+    try:
+        reading = sensor.read()
+        print(
+            "PASS: real BMP280 at "
+            f"0x{sensor.address:02x} read "
+            f"{reading['temperature_c']:.2f} C and "
+            f"{reading['pressure_hpa']:.2f} hPa"
+        )
+    finally:
+        sensor.close()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("component", choices=("camera", "pir"))
+    parser.add_argument("component", choices=("camera", "pir", "bmp280"))
     parser.add_argument("--env", help="Optional environment file")
     parser.add_argument("--output", type=Path, default=Path("/tmp/iot-camera-test.jpg"))
     parser.add_argument("--timeout", type=float, default=120)
@@ -105,8 +122,10 @@ def main():
         config = Config.load(args.env, local_only=True)
         if args.component == "camera":
             test_camera(config, args.output)
-        else:
+        elif args.component == "pir":
             test_pir(config, args.timeout)
+        else:
+            test_bmp280(config)
     except (OSError, RuntimeError, TimeoutError, ValueError) as exc:
         parser.exit(1, f"Hardware test failed: {exc}\n")
     except KeyboardInterrupt:

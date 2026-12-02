@@ -9,6 +9,7 @@ import uuid
 from .camera import make_camera, save_jpeg_atomic
 from .config import Config
 from .database import EventStore
+from .environmental import open_environmental
 from .inference import make_inference
 from .monitor_control import MonitorControl
 from .mqtt_client import MQTTPublisher, flush_outbox
@@ -63,6 +64,9 @@ def run(config, count=0):
         pir = open_pir(config.gpio)
         stack.callback(pir.close)
         inference = make_inference(config)
+        environmental = open_environmental(config)
+        if environmental:
+            stack.callback(environmental.close)
         control = MonitorControl(config.data_path.parent)
         publisher = MQTTPublisher(config) if config.mqtt_enabled else None
         if publisher:
@@ -73,9 +77,9 @@ def run(config, count=0):
         LOG.info("PIR GPIO%d warming up for %.0f seconds", config.gpio, config.warmup)
         time.sleep(config.warmup)
         LOG.info(
-            "Ready: real PIR on GPIO%d; camera=%s; model=%s; AWS MQTT=%s",
+            "Ready: real PIR on GPIO%d; camera=%s; model=%s; BMP280=%s; AWS MQTT=%s",
             config.gpio, config.camera_backend, config.inference_backend,
-            config.mqtt_enabled,
+            "enabled" if environmental else "disabled", config.mqtt_enabled,
         )
         produced, next_flush, next_heartbeat, last_trigger = 0, 0.0, 0.0, float("-inf")
         was_active = pir.motion_detected
@@ -123,6 +127,13 @@ def run(config, count=0):
                         except Exception as exc:
                             LOG.exception("Person detection failed; saving the camera event")
                             event["inference_error"] = str(exc)
+
+            if environmental:
+                try:
+                    event.update(environmental.read())
+                except Exception as exc:
+                    LOG.exception("BMP280 read failed; saving the motion event")
+                    event["environment_error"] = str(exc)
 
             event["summary"] = summarize_event(event)
             store.add(event)

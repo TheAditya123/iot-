@@ -5,7 +5,7 @@ AWS cloud persistence is an additional copy of event metadata, not a replacement
 for local storage.
 
 ```text
-PIR + Camera (+ BME280 later)
+PIR + Camera + BMP280
           |
           v
  Raspberry Pi + edge AI

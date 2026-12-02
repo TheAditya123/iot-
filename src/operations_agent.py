@@ -27,6 +27,7 @@ from dotenv import dotenv_values
 from .camera import make_camera, save_jpeg_atomic
 from .config import Config
 from .database import EventStore
+from .environmental import open_environmental
 from .inference import make_inference
 from .monitor_control import MonitorControl
 from .runtime_settings import get_person_threshold, set_person_threshold
@@ -275,14 +276,36 @@ class OperationsTools:
                 else f"PIR is configured on BCM GPIO{config.gpio}, but there is no recorded motion event yet."
             ),
         }
+        bmp280 = {
+            "status": "disabled",
+            "detail": "BMP280 is disabled in the current configuration.",
+        }
+        if config.bmp280_enabled:
+            sensor = None
+            try:
+                sensor = open_environmental(config)
+                reading = sensor.read()
+                bmp280 = {
+                    "status": "ok",
+                    "detail": (
+                        f"BMP280 at 0x{sensor.address:02x}: "
+                        f"{reading['temperature_c']:.2f} C, "
+                        f"{reading['pressure_hpa']:.2f} hPa."
+                    ),
+                }
+            except (OSError, RuntimeError, TimeoutError) as exc:
+                bmp280 = {
+                    "status": "warning",
+                    "detail": f"BMP280 read failed: {exc}",
+                }
+            finally:
+                if sensor is not None:
+                    sensor.close()
         return {
             "camera": camera,
             "pir": pir,
             "model": model,
-            "bme280": {
-                "status": "not_installed",
-                "detail": "BME280 is planned but is not current production hardware yet.",
-            },
+            "bmp280": bmp280,
             "cloud": self.cloud_health(),
         }
 
@@ -339,7 +362,7 @@ class OperationsTools:
         output = io.StringIO()
         fields = [
             "timestamp", "device_id", "event_id", "motion", "people_count",
-            "temperature_c", "humidity_pct", "pressure_hpa",
+            "temperature_c", "pressure_hpa",
             "inference_ms", "summary", "published",
         ]
         writer = csv.DictWriter(output, fieldnames=fields)
@@ -353,7 +376,6 @@ class OperationsTools:
                 "motion": event.get("motion", ""),
                 "people_count": event.get("people_count", ""),
                 "temperature_c": event.get("temperature_c", ""),
-                "humidity_pct": event.get("humidity_pct", ""),
                 "pressure_hpa": event.get("pressure_hpa", ""),
                 "inference_ms": event.get("inference_ms", ""),
                 "summary": event.get("summary", ""),
@@ -420,8 +442,8 @@ local NanoDet ONNX person detection with OpenCV -> TinyDB event/outbox -> MQTT/T
 metadata to AWS IoT Core -> an AWS IoT Rule writes metadata to DynamoDB. JPEG images
 stay in the Pi's images directory and are not sent over MQTT. The local Flask
 dashboard shows recent events, occupancy, inference time, MQTT acknowledgment state,
-the newest local capture, and this operations agent. A BME280 is optional and is not
-part of the currently verified production hardware. Never claim a live sensor, camera,
+the newest local capture, and this operations agent. A BMP280 on I2C provides real
+temperature and barometric pressure readings. Never claim a live sensor, camera,
 AWS, or database result without selecting the corresponding local tool."""
 
 
@@ -746,7 +768,7 @@ def format_answer(tool, result):
         )
     if tool == "sensor_health":
         parts = []
-        for name in ("camera", "pir", "model", "bme280"):
+        for name in ("camera", "pir", "model", "bmp280"):
             item = result[name]
             parts.append(f"{name.upper()}: {item['status']} — {item['detail']}")
         cloud = result["cloud"]
